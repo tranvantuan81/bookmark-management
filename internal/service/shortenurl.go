@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"math/big"
 
 	"github.com/tranvantuan81/bookmark-management/internal/repository"
@@ -11,7 +12,11 @@ import (
 const (
 	charset           = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	defaultCodeLength = 7
+	maxGenCodeRetries = 5
 )
+
+// ErrGenerateUniqueCode is returned when no unused code is found within the retry limit.
+var ErrGenerateUniqueCode = errors.New("cannot generate a unique code")
 
 // ShortenURL defines the interface for the shorten URL service.
 //
@@ -35,8 +40,8 @@ func NewShortenURL(r repository.URLStorage) ShortenURL {
 
 // CreateShortenLink generates a shortened link for the given URL and stores it in the repository.
 func (s *shortenURL) CreateShortenLink(ctx context.Context, url string, expTime int64) (string, error) {
-	// generate code
-	code, err := s.codeGen(defaultCodeLength)
+	// generate code, retry until it is not used yet
+	code, err := s.genUniqueCode(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -60,4 +65,24 @@ func genCode(length int) (string, error) {
 		code[i] = charset[n.Int64()]
 	}
 	return string(code), nil
+}
+
+// genUniqueCode generates a code that does not exist in the repository, retrying up to maxGenCodeRetries times.
+func (s *shortenURL) genUniqueCode(ctx context.Context) (string, error) {
+	for range maxGenCodeRetries {
+		code, err := s.codeGen(defaultCodeLength)
+		if err != nil {
+			return "", err
+		}
+
+		exists, err := s.r.Exists(ctx, code)
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			return code, nil
+		}
+	}
+
+	return "", ErrGenerateUniqueCode
 }

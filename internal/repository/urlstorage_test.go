@@ -106,3 +106,53 @@ func TestUrlStorage_GetURL(t *testing.T) {
 		})
 	}
 }
+
+func TestUrlStorage_Exists(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name      string
+		setupMock func(ctx context.Context) *redis.Client
+
+		expectedErr bool
+		expectedRes bool
+	}{
+		{
+			name: "key exists",
+			setupMock: func(ctx context.Context) *redis.Client {
+				r := redisPkg.InitMockRedis(t)
+				assert.NoError(t, r.Set(ctx, "abcxyz", "https://example.com", 0).Err())
+				return r
+			},
+			expectedRes: true,
+		},
+		{
+			name: "key not found",
+			setupMock: func(ctx context.Context) *redis.Client {
+				return redisPkg.InitMockRedis(t)
+			},
+			expectedRes: false,
+		},
+		{
+			name: "redis error",
+			setupMock: func(ctx context.Context) *redis.Client {
+				r := redisPkg.InitMockRedis(t)
+				assert.NoError(t, r.Close())
+				return r
+			},
+			expectedErr: true,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			testRepo := NewURLStorage(tc.setupMock(ctx))
+
+			res, err := testRepo.Exists(ctx, "abcxyz")
+
+			assert.Equal(t, tc.expectedErr, err != nil)
+			assert.Equal(t, tc.expectedRes, res)
+		})
+	}
+}

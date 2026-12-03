@@ -14,6 +14,8 @@ import (
 type URLStorage interface {
 	StoreURL(ctx context.Context, key, url string, expTime int64) error
 	GetURL(ctx context.Context, key string) (string, error)
+	// Exists reports whether the given key is already stored.
+	Exists(ctx context.Context, key string) (bool, error)
 }
 
 type urlStorage struct {
@@ -40,4 +42,14 @@ func (u *urlStorage) GetURL(ctx context.Context, key string) (string, error) {
 	}
 
 	return url, nil
+}
+
+// Exists reports whether the given key is already stored in the storage system.
+func (u *urlStorage) Exists(ctx context.Context, key string) (bool, error) {
+	n, err := u.c.Exists(ctx, key).Result()
+	if err != nil {
+		return false, err
+	}
+
+	return n > 0, nil
 }

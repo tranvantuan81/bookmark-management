@@ -23,6 +23,7 @@ func TestShortenURL_CreateShortenLink(t *testing.T) {
 			name: "normal case",
 			setupMockRepo: func(ctx context.Context) *urlstorage_repo_mocks.URLStorage {
 				mockRepo := urlstorage_repo_mocks.NewURLStorage(t)
+				mockRepo.On("Exists", ctx, "abc1234").Return(false, nil)
 				mockRepo.On("StoreURL", ctx, "abc1234", "https://example.com", int64(3600)).Return(nil)
 				return mockRepo
 			},
@@ -32,6 +33,7 @@ func TestShortenURL_CreateShortenLink(t *testing.T) {
 			name: "repo error",
 			setupMockRepo: func(ctx context.Context) *urlstorage_repo_mocks.URLStorage {
 				mockRepo := urlstorage_repo_mocks.NewURLStorage(t)
+				mockRepo.On("Exists", ctx, "abc1234").Return(false, nil)
 				mockRepo.On("StoreURL", ctx, "abc1234", "https://example.com", int64(3600)).Return(errors.New("redis down"))
 				return mockRepo
 			},
@@ -44,6 +46,36 @@ func TestShortenURL_CreateShortenLink(t *testing.T) {
 			},
 			codeGen:       func(int) (string, error) { return "", errors.New("rand failed") },
 			expectedError: errors.New("rand failed"),
+		},
+		{
+			name: "code already exists then retry",
+			setupMockRepo: func(ctx context.Context) *urlstorage_repo_mocks.URLStorage {
+				mockRepo := urlstorage_repo_mocks.NewURLStorage(t)
+				mockRepo.On("Exists", ctx, "dup0001").Return(true, nil).Once()
+				mockRepo.On("Exists", ctx, "new0002").Return(false, nil).Once()
+				mockRepo.On("StoreURL", ctx, "new0002", "https://example.com", int64(3600)).Return(nil)
+				return mockRepo
+			},
+			codeGen:     seqCodeGen("dup0001", "new0002"),
+			expectedRes: "new0002",
+		},
+		{
+			name: "exists check error",
+			setupMockRepo: func(ctx context.Context) *urlstorage_repo_mocks.URLStorage {
+				mockRepo := urlstorage_repo_mocks.NewURLStorage(t)
+				mockRepo.On("Exists", ctx, "abc1234").Return(false, errors.New("redis down"))
+				return mockRepo
+			},
+			expectedError: errors.New("redis down"),
+		},
+		{
+			name: "all retries collide",
+			setupMockRepo: func(ctx context.Context) *urlstorage_repo_mocks.URLStorage {
+				mockRepo := urlstorage_repo_mocks.NewURLStorage(t)
+				mockRepo.On("Exists", ctx, "abc1234").Return(true, nil).Times(maxGenCodeRetries)
+				return mockRepo
+			},
+			expectedError: ErrGenerateUniqueCode,
 		},
 	}
 	for _, tc := range testCases {
@@ -86,4 +118,14 @@ func TestGenCode(t *testing.T) {
 	a, _ := genCode(16)
 	b, _ := genCode(16)
 	assert.NotEqual(t, a, b)
+}
+
+// seqCodeGen returns a code generator that yields the given codes in order.
+func seqCodeGen(codes ...string) func(int) (string, error) {
+	i := 0
+	return func(int) (string, error) {
+		c := codes[i]
+		i++
+		return c, nil
+	}
 }
