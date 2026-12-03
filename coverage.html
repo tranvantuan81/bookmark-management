@@ -1,0 +1,598 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>api: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/tranvantuan81/bookmark-management/internal/api/api.go (92.9%)</option>
+				
+				<option value="file1">github.com/tranvantuan81/bookmark-management/internal/api/config.go (100.0%)</option>
+				
+				<option value="file2">github.com/tranvantuan81/bookmark-management/internal/handler/healthcheck.go (100.0%)</option>
+				
+				<option value="file3">github.com/tranvantuan81/bookmark-management/internal/handler/shortenurl.go (100.0%)</option>
+				
+				<option value="file4">github.com/tranvantuan81/bookmark-management/internal/repository/ping.go (100.0%)</option>
+				
+				<option value="file5">github.com/tranvantuan81/bookmark-management/internal/repository/urlstorage.go (100.0%)</option>
+				
+				<option value="file6">github.com/tranvantuan81/bookmark-management/internal/service/healthcheck.go (100.0%)</option>
+				
+				<option value="file7">github.com/tranvantuan81/bookmark-management/internal/service/shortenurl.go (93.3%)</option>
+				
+				<option value="file8">github.com/tranvantuan81/bookmark-management/pkg/redis/client.go (0.0%)</option>
+				
+				<option value="file9">github.com/tranvantuan81/bookmark-management/pkg/redis/config.go (0.0%)</option>
+				
+				<option value="file10">github.com/tranvantuan81/bookmark-management/pkg/redis/mock.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">no coverage</span>
+				<span class="cov1">low coverage</span>
+				<span class="cov2">*</span>
+				<span class="cov3">*</span>
+				<span class="cov4">*</span>
+				<span class="cov5">*</span>
+				<span class="cov6">*</span>
+				<span class="cov7">*</span>
+				<span class="cov8">*</span>
+				<span class="cov9">*</span>
+				<span class="cov10">high coverage</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package api
+
+import (
+        "fmt"
+        "net/http"
+
+        "github.com/gin-gonic/gin"
+        "github.com/redis/go-redis/v9"
+        "github.com/swaggo/files"
+        ginSwagger "github.com/swaggo/gin-swagger"
+        _ "github.com/tranvantuan81/bookmark-management/docs"
+        "github.com/tranvantuan81/bookmark-management/internal/handler"
+        "github.com/tranvantuan81/bookmark-management/internal/repository"
+        "github.com/tranvantuan81/bookmark-management/internal/service"
+)
+
+// Engine defines the interface for the HTTP engine.
+type Engine interface {
+        // Start runs the HTTP engine on the configured application port.
+        Start() error
+        // ServeHTTP handles an HTTP request using the configured Gin engine.
+        ServeHTTP(http.ResponseWriter, *http.Request)
+}
+
+type engine struct {
+        app         *gin.Engine
+        cfg         *Config
+        redisClient *redis.Client
+}
+
+// NewEngine creates and configures an HTTP engine and its routes.
+func NewEngine(cfg *Config, redisClient *redis.Client) Engine <span class="cov10" title="6">{
+        e := &amp;engine{
+                app:         gin.Default(),
+                cfg:         cfg,
+                redisClient: redisClient,
+        }
+        e.initRoutes()
+        return e
+}</span>
+
+// ServeHTTP handles an HTTP request using the configured Gin engine.
+func (e *engine) ServeHTTP(w http.ResponseWriter, req *http.Request) <span class="cov10" title="6">{
+        e.app.ServeHTTP(w, req)
+}</span>
+
+// Start runs the HTTP engine on the configured application port.
+func (e *engine) Start() error <span class="cov0" title="0">{
+        return e.app.Run(fmt.Sprintf(":%d", e.cfg.AppPort))
+}</span>
+
+// initRoutes initializes the HTTP routes for the engine.
+func (e *engine) initRoutes() <span class="cov10" title="6">{
+
+        pingRepo := repository.NewPing(e.redisClient)
+        healthCheckSvc := service.NewHealthCheck(e.cfg.AppName, e.cfg.InstanceID, pingRepo)
+        healthCheckHandler := handler.NewHealthCheck(healthCheckSvc)
+
+        urlStorageRepo := repository.NewURLStorage(e.redisClient)
+        shortenURLSvc := service.NewShortenURL(urlStorageRepo)
+        shortenURLHandler := handler.NewShortenLink(shortenURLSvc)
+
+        e.app.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+        e.app.GET("/health-check", healthCheckHandler.Check)
+        e.app.POST("v1/links/shorten", shortenURLHandler.CreateShortenLink)
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package api
+
+import (
+        "github.com/google/uuid"
+        "github.com/kelseyhightower/envconfig"
+)
+
+type Config struct {
+        AppName    string `default:"bookmark_service" envconfig:"APP_NAME"`
+        AppPort    int    `default:"8080" envconfig:"APP_PORT"`
+        InstanceID string `default:"" envconfig:"INSTANCE_ID"`
+}
+
+// NewConfig loads application configuration from environment variables.
+func NewConfig() (*Config, error) <span class="cov10" title="9">{
+        cfg := &amp;Config{}
+
+        err := envconfig.Process("", cfg)
+        if err != nil </span><span class="cov1" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov9" title="8">if cfg.InstanceID == "" </span><span class="cov8" title="7">{
+                cfg.InstanceID = uuid.New().String()
+        }</span>
+
+        <span class="cov9" title="8">return cfg, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package handler
+
+import (
+        "net/http"
+
+        "github.com/gin-gonic/gin"
+        "github.com/tranvantuan81/bookmark-management/internal/service"
+)
+
+// HealthCheck defines the interface for the health check HTTP handler.
+type HealthCheck interface {
+        // Check handles health check HTTP requests.
+        Check(c *gin.Context)
+}
+
+type healthCheck struct {
+        svc service.HealthCheck
+}
+
+// NewHealthCheck creates a health check HTTP handler.
+func NewHealthCheck(svc service.HealthCheck) HealthCheck <span class="cov10" title="8">{
+        return &amp;healthCheck{
+                svc: svc,
+        }
+}</span>
+
+// Check responds with the service health status.
+// @Summary      Check health for service
+// @Description  Check health for service
+// @Tags health check
+// @Produce      application/json
+// @Success      200  {object}  map[string]string "message"
+// @Failure      500  {object}  string "Internal server error"
+// @Router       /health-check [get]
+func (h *healthCheck) Check(c *gin.Context) <span class="cov5" title="3">{
+        result, err := h.svc.Check(c)
+        if err != nil </span><span class="cov1" title="1">{
+                c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+                return
+        }</span>
+        <span class="cov4" title="2">c.JSON(http.StatusOK, service.Response{
+                Message:     result.Message,
+                ServiceName: result.ServiceName,
+                InstanceID:  result.InstanceID,
+        })</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package handler
+
+import (
+        "net/http"
+
+        "github.com/gin-gonic/gin"
+        "github.com/tranvantuan81/bookmark-management/internal/service"
+)
+
+// ShortenLink defines the interface for the shorten link HTTP handler.
+type ShortenLink interface {
+        CreateShortenLink(c *gin.Context)
+}
+
+type shortenLink struct {
+        svc service.ShortenURL
+}
+
+// NewShortenLink creates a new instance of the ShortenLink handler.
+func NewShortenLink(svc service.ShortenURL) ShortenLink <span class="cov10" title="11">{
+        return &amp;shortenLink{
+                svc: svc,
+        }
+}</span>
+
+type shortenLinkInput struct {
+        Exp int64  `json:"exp" binding:"required,gt=0,lte=604800"`
+        URL string `json:"url" binding:"required,url"`
+}
+
+type shortenLinkOutput struct {
+        Code    string `json:"code"`
+        Message string `json:"message"`
+}
+
+// CreateShortenLink handles the HTTP request to create a shortened link for a given URL.
+// @Summary      Generate a shortened link for a given URL
+// @Description  Generate a shortened link for a given URL
+// @Tags link
+// @Accept       application/json
+// @Produce      application/json
+// @Param        input  body      shortenLinkInput  true  "Input URL"
+// @Success      200  {object}  map[string]string "message"
+// @Failure      500  {object}  string "Internal server error"
+// @Router       /v1/links/shorten [post]
+func (h *shortenLink) CreateShortenLink(c *gin.Context) <span class="cov8" title="8">{
+        // lay input
+        input := &amp;shortenLinkInput{}
+        if err := c.ShouldBindJSON(input); err != nil </span><span class="cov6" title="4">{
+                c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Invalid input"})
+                return
+        }</span>
+        // call service
+        <span class="cov6" title="4">code, err := h.svc.CreateShortenLink(c.Request.Context(), input.URL, input.Exp)
+        if err != nil </span><span class="cov1" title="1">{
+                c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+                return
+        }</span>
+        // return resp
+        <span class="cov5" title="3">c.JSON(http.StatusOK, &amp;shortenLinkOutput{
+                Code:    code,
+                Message: "Shortened link created successfully",
+        })</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package repository
+
+import (
+        "context"
+
+        "github.com/redis/go-redis/v9"
+)
+
+// Ping defines the interface for checking the connectivity to a Redis server.
+//
+//go:generate mockery --name=Ping --filename ping.go --outpkg urlstorage_repo_mocks
+type Ping interface {
+        Ping(ctx context.Context) error
+}
+
+type ping struct {
+        c *redis.Client
+}
+
+// NewPing creates a new instance of the Ping implementation using the provided Redis client.
+func NewPing(c *redis.Client) Ping <span class="cov10" title="8">{
+        return &amp;ping{
+                c: c,
+        }
+}</span>
+
+// Ping checks the connectivity to the Redis server by sending a PING command.
+func (p *ping) Ping(ctx context.Context) error <span class="cov5" title="3">{
+        return p.c.Ping(ctx).Err()
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package repository
+
+import (
+        "context"
+
+        "time"
+
+        "github.com/redis/go-redis/v9"
+)
+
+// URLStorage defines the interface for storing and retrieving URLs in a storage system.
+//
+//go:generate mockery --name=URLStorage --filename urlstorage.go --outpkg urlstorage_repo_mocks
+type URLStorage interface {
+        StoreURL(ctx context.Context, key, url string, expTime int64) error
+        GetURL(ctx context.Context, key string) (string, error)
+}
+
+type urlStorage struct {
+        c *redis.Client
+}
+
+// NewURLStorage creates a new instance of the URLStorage implementation using the provided Redis client.
+func NewURLStorage(c *redis.Client) URLStorage <span class="cov10" title="10">{
+        return &amp;urlStorage{
+                c: c,
+        }
+}</span>
+
+// StoreURL stores the given URL in the storage system with the specified key and expiration time.
+func (u *urlStorage) StoreURL(ctx context.Context, key, url string, expTime int64) error <span class="cov6" title="4">{
+        return u.c.Set(ctx, key, url, time.Duration(expTime)*time.Second).Err()
+}</span>
+
+// GetURL retrieves the URL associated with the given key from the storage system.
+func (u *urlStorage) GetURL(ctx context.Context, key string) (string, error) <span class="cov3" title="2">{
+        url, err := u.c.Get(ctx, key).Result()
+        if err != nil </span><span class="cov1" title="1">{
+                return "", err
+        }</span>
+
+        <span class="cov1" title="1">return url, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package service
+
+import (
+        "context"
+
+        "github.com/tranvantuan81/bookmark-management/internal/repository"
+)
+
+//go:generate mockery --name=HealthCheck --filename healthcheck.go --outpkg service_mocks
+type HealthCheck interface {
+        // Check returns the current health status of the service.
+        Check(ctx context.Context) (Response, error)
+}
+
+type healthCheck struct {
+        serviceName string
+        instanceID  string
+        r           repository.Ping
+}
+
+type Response struct {
+        Message     string `json:"message"`
+        ServiceName string `json:"service_name"`
+        InstanceID  string `json:"instance_id"`
+}
+
+// NewHealthCheck creates a health check service for the specified service and instance.
+func NewHealthCheck(serviceName, instanceID string, r repository.Ping) HealthCheck <span class="cov10" title="8">{
+        return &amp;healthCheck{
+                serviceName: serviceName,
+                instanceID:  instanceID,
+                r:           r,
+        }
+}</span>
+
+// Check returns an OK response containing the service and instance identifiers.
+func (h *healthCheck) Check(ctx context.Context) (Response, error) <span class="cov5" title="3">{
+
+        err := h.r.Ping(ctx)
+        if err != nil </span><span class="cov1" title="1">{
+                return Response{}, err
+        }</span>
+
+        <span class="cov4" title="2">return Response{
+                Message:     "OK",
+                ServiceName: h.serviceName,
+                InstanceID:  h.instanceID,
+        }, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package service
+
+import (
+        "context"
+        "crypto/rand"
+        "math/big"
+
+        "github.com/tranvantuan81/bookmark-management/internal/repository"
+)
+
+const (
+        charset           = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        defaultCodeLength = 7
+)
+
+// ShortenURL defines the interface for the shorten URL service.
+//
+//go:generate mockery --name=ShortenURL --filename shortenurl.go --outpkg service_mocks
+type ShortenURL interface {
+        CreateShortenLink(ctx context.Context, url string, expTime int64) (string, error)
+}
+
+type shortenURL struct {
+        r       repository.URLStorage
+        codeGen func(length int) (string, error)
+}
+
+// NewShortenURL creates a new instance of the ShortenURL service.
+func NewShortenURL(r repository.URLStorage) ShortenURL <span class="cov4" title="6">{
+        return &amp;shortenURL{
+                r:       r,
+                codeGen: genCode,
+        }
+}</span>
+
+// CreateShortenLink generates a shortened link for the given URL and stores it in the repository.
+func (s *shortenURL) CreateShortenLink(ctx context.Context, url string, expTime int64) (string, error) <span class="cov4" title="5">{
+        // generate code
+        code, err := s.codeGen(defaultCodeLength)
+        if err != nil </span><span class="cov1" title="1">{
+                return "", err
+        }</span>
+        // storage url theo code
+        <span class="cov3" title="4">err = s.r.StoreURL(ctx, code, url, expTime)
+        if err != nil </span><span class="cov1" title="1">{
+                return "", err
+        }</span>
+        // return code
+        <span class="cov3" title="3">return code, nil</span>
+}
+
+// genCode generates a random code of the specified length using the defined charset.
+func genCode(length int) (string, error) <span class="cov5" title="8">{
+        code := make([]byte, length)
+        for i := range length </span><span class="cov10" title="74">{
+                n, err := rand.Int(rand.Reader, big.NewInt(int64(len(charset))))
+                if err != nil </span><span class="cov0" title="0">{
+                        return "", err
+                }</span>
+                <span class="cov10" title="74">code[i] = charset[n.Int64()]</span>
+        }
+        <span class="cov5" title="8">return string(code), nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package redis
+
+import "github.com/redis/go-redis/v9"
+
+// NewClient creates a new Redis client based on the provided environment prefix.
+func NewClient(envPrefix string) (*redis.Client, error) <span class="cov0" title="0">{
+        cfg, err := newConfig(envPrefix)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">rdb := redis.NewClient(&amp;redis.Options{
+                Addr:     cfg.Address,
+                Password: cfg.Password, // no password set
+                DB:       cfg.DB,       // use default DB
+        })
+
+        return rdb, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package redis
+
+import (
+        "github.com/kelseyhightower/envconfig"
+)
+
+type config struct {
+        Address  string `default:"localhost:6379" envconfig:"REDIS_ADDR"`
+        Password string `default:"" envconfig:"REDIS_PASSWORD"`
+        DB       int    `default:"0" envconfig:"REDIS_DB"`
+}
+
+func newConfig(envPrefix string) (*config, error) <span class="cov0" title="0">{
+        cfg := &amp;config{}
+
+        err := envconfig.Process(envPrefix, cfg)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">return cfg, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package redis
+
+import (
+        "testing"
+
+        "github.com/alicebob/miniredis/v2"
+        "github.com/redis/go-redis/v9"
+)
+
+// InitMockRedis initializes a mock Redis client for testing purposes.
+func InitMockRedis(t *testing.T) *redis.Client <span class="cov10" title="12">{
+        mock := miniredis.RunT(t)
+        return redis.NewClient(&amp;redis.Options{
+                Addr: mock.Addr(),
+        })
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/tranvantuan81/bookmark-management/internal/service"
-	healthcheck_svc_mocks "github.com/tranvantuan81/bookmark-management/internal/service/mocks"
+	service_mocks "github.com/tranvantuan81/bookmark-management/internal/service/mocks"
 )
 
 func TestHealthCheck_HealthCheck(t *testing.T) {
@@ -17,16 +18,16 @@ func TestHealthCheck_HealthCheck(t *testing.T) {
 
 	testCases := []struct {
 		name         string
-		setupMockSvc func(ctx context.Context) *healthcheck_svc_mocks.HealthCheck
+		setupMockSvc func(ctx context.Context) *service_mocks.HealthCheck
 
 		expectedStatus   int
 		expectedResponse string
 	}{
 		{
 			name: "normal case",
-			setupMockSvc: func(ctx context.Context) *healthcheck_svc_mocks.HealthCheck {
-				mockSvc := healthcheck_svc_mocks.NewHealthCheck(t)
-				mockSvc.On("Check").Return(service.Response{
+			setupMockSvc: func(ctx context.Context) *service_mocks.HealthCheck {
+				mockSvc := service_mocks.NewHealthCheck(t)
+				mockSvc.On("Check", ctx).Return(service.Response{
 					Message:     "OK",
 					ServiceName: "bookmark_service",
 					InstanceID:  "xxx",
@@ -35,6 +36,16 @@ func TestHealthCheck_HealthCheck(t *testing.T) {
 			},
 			expectedStatus:   http.StatusOK,
 			expectedResponse: `{"message":"OK","service_name":"bookmark_service","instance_id":"xxx"}`,
+		},
+		{
+			name: "service error",
+			setupMockSvc: func(ctx context.Context) *service_mocks.HealthCheck {
+				mockSvc := service_mocks.NewHealthCheck(t)
+				mockSvc.On("Check", ctx).Return(service.Response{}, errors.New("redis down"))
+				return mockSvc
+			},
+			expectedStatus:   http.StatusInternalServerError,
+			expectedResponse: `{"error":"Internal server error"}`,
 		},
 	}
 	for _, tc := range testCases {
@@ -46,7 +57,7 @@ func TestHealthCheck_HealthCheck(t *testing.T) {
 			mockSvc := tc.setupMockSvc(ginCtx)
 
 			healthcheckHandler := NewHealthCheck(mockSvc)
-			healthcheckHandler.HealthCheck(ginCtx)
+			healthcheckHandler.Check(ginCtx)
 
 			assert.Equal(t, tc.expectedStatus, rec.Code)
 			assert.Equal(t, tc.expectedResponse, rec.Body.String())

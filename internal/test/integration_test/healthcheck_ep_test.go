@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/tranvantuan81/bookmark-management/internal/api"
+	redisPkg "github.com/tranvantuan81/bookmark-management/pkg/redis"
 )
 
 func TestHealthCheckEndpoint(t *testing.T) {
@@ -48,7 +49,7 @@ func TestHealthCheckEndpoint(t *testing.T) {
 
 			cfg, _ := api.NewConfig()
 
-			testAPIEngine := api.NewEngine(cfg)
+			testAPIEngine := api.NewEngine(cfg, redisPkg.InitMockRedis(t))
 			rec, req := tc.setupTestRequest()
 			testAPIEngine.ServeHTTP(rec, req)
 
