@@ -1,0 +1,67 @@
+basePath: /
+definitions:
+  handler.shortenLinkInput:
+    properties:
+      exp:
+        maximum: 604800
+        type: integer
+      url:
+        type: string
+    required:
+    - exp
+    - url
+    type: object
+info:
+  contact: {}
+  description: API for managing bookmark
+  title: Bookmark Management API
+  version: "1.0"
+paths:
+  /health-check:
+    get:
+      description: Check health for service
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            type: string
+      summary: Check health for service
+      tags:
+      - health check
+  /v1/links/shorten:
+    post:
+      consumes:
+      - application/json
+      description: Generate a shortened link for a given URL
+      parameters:
+      - description: Input URL
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/handler.shortenLinkInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            type: string
+      summary: Generate a shortened link for a given URL
+      tags:
+      - link
+swagger: "2.0"

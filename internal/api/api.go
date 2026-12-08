@@ -5,7 +5,12 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+	_ "github.com/tranvantuan81/bookmark-management/docs"
 	"github.com/tranvantuan81/bookmark-management/internal/handler"
+	"github.com/tranvantuan81/bookmark-management/internal/repository"
 	"github.com/tranvantuan81/bookmark-management/internal/service"
 )
 
@@ -18,15 +23,17 @@ type Engine interface {
 }
 
 type engine struct {
-	app *gin.Engine
-	cfg *Config
+	app         *gin.Engine
+	cfg         *Config
+	redisClient *redis.Client
 }
 
 // NewEngine creates and configures an HTTP engine and its routes.
-func NewEngine(cfg *Config) Engine {
+func NewEngine(cfg *Config, redisClient *redis.Client) Engine {
 	e := &engine{
-		app: gin.Default(),
-		cfg: cfg,
+		app:         gin.Default(),
+		cfg:         cfg,
+		redisClient: redisClient,
 	}
 	e.initRoutes()
 	return e
@@ -44,7 +51,16 @@ func (e *engine) Start() error {
 
 // initRoutes initializes the HTTP routes for the engine.
 func (e *engine) initRoutes() {
-	healthCheckSvc := service.NewHealthCheck(e.cfg.AppName, e.cfg.InstanceID)
+
+	pingRepo := repository.NewPing(e.redisClient)
+	healthCheckSvc := service.NewHealthCheck(e.cfg.AppName, e.cfg.InstanceID, pingRepo)
 	healthCheckHandler := handler.NewHealthCheck(healthCheckSvc)
-	e.app.GET("/health-check", healthCheckHandler.HealthCheck)
+
+	urlStorageRepo := repository.NewURLStorage(e.redisClient)
+	shortenURLSvc := service.NewShortenURL(urlStorageRepo)
+	shortenURLHandler := handler.NewShortenLink(shortenURLSvc)
+
+	e.app.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	e.app.GET("/health-check", healthCheckHandler.Check)
+	e.app.POST("/v1/links/shorten", shortenURLHandler.CreateShortenLink)
 }

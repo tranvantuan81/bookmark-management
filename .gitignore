@@ -1,2 +1,8 @@
 # IntelliJ IDEA
 .idea/
+
+coverage.html
+coverage.out
+coverage.tmp
+
+/cmd/test/
