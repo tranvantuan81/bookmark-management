@@ -69,7 +69,7 @@
 				
 				<option value="file6">github.com/tranvantuan81/bookmark-management/internal/service/healthcheck.go (100.0%)</option>
 				
-				<option value="file7">github.com/tranvantuan81/bookmark-management/internal/service/shortenurl.go (93.3%)</option>
+				<option value="file7">github.com/tranvantuan81/bookmark-management/internal/service/shortenurl.go (96.0%)</option>
 				
 				<option value="file8">github.com/tranvantuan81/bookmark-management/pkg/redis/client.go (0.0%)</option>
 				
@@ -358,6 +358,8 @@ import (
 type URLStorage interface {
         StoreURL(ctx context.Context, key, url string, expTime int64) error
         GetURL(ctx context.Context, key string) (string, error)
+        // Exists reports whether the given key is already stored.
+        Exists(ctx context.Context, key string) (bool, error)
 }
 
 type urlStorage struct {
@@ -365,14 +367,14 @@ type urlStorage struct {
 }
 
 // NewURLStorage creates a new instance of the URLStorage implementation using the provided Redis client.
-func NewURLStorage(c *redis.Client) URLStorage <span class="cov10" title="10">{
+func NewURLStorage(c *redis.Client) URLStorage <span class="cov10" title="13">{
         return &amp;urlStorage{
                 c: c,
         }
 }</span>
 
 // StoreURL stores the given URL in the storage system with the specified key and expiration time.
-func (u *urlStorage) StoreURL(ctx context.Context, key, url string, expTime int64) error <span class="cov6" title="4">{
+func (u *urlStorage) StoreURL(ctx context.Context, key, url string, expTime int64) error <span class="cov5" title="4">{
         return u.c.Set(ctx, key, url, time.Duration(expTime)*time.Second).Err()
 }</span>
 
@@ -384,6 +386,16 @@ func (u *urlStorage) GetURL(ctx context.Context, key string) (string, error) <sp
         }</span>
 
         <span class="cov1" title="1">return url, nil</span>
+}
+
+// Exists reports whether the given key is already stored in the storage system.
+func (u *urlStorage) Exists(ctx context.Context, key string) (bool, error) <span class="cov6" title="5">{
+        n, err := u.c.Exists(ctx, key).Result()
+        if err != nil </span><span class="cov1" title="1">{
+                return false, err
+        }</span>
+
+        <span class="cov5" title="4">return n &gt; 0, nil</span>
 }
 </pre>
 		
@@ -443,6 +455,7 @@ func (h *healthCheck) Check(ctx context.Context) (Response, error) <span class="
 import (
         "context"
         "crypto/rand"
+        "errors"
         "math/big"
 
         "github.com/tranvantuan81/bookmark-management/internal/repository"
@@ -451,7 +464,11 @@ import (
 const (
         charset           = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         defaultCodeLength = 7
+        maxGenCodeRetries = 5
 )
+
+// ErrGenerateUniqueCode is returned when no unused code is found within the retry limit.
+var ErrGenerateUniqueCode = errors.New("cannot generate a unique code")
 
 // ShortenURL defines the interface for the shorten URL service.
 //
@@ -474,19 +491,19 @@ func NewShortenURL(r repository.URLStorage) ShortenURL <span class="cov4" title=
 }</span>
 
 // CreateShortenLink generates a shortened link for the given URL and stores it in the repository.
-func (s *shortenURL) CreateShortenLink(ctx context.Context, url string, expTime int64) (string, error) <span class="cov4" title="5">{
-        // generate code
-        code, err := s.codeGen(defaultCodeLength)
-        if err != nil </span><span class="cov1" title="1">{
+func (s *shortenURL) CreateShortenLink(ctx context.Context, url string, expTime int64) (string, error) <span class="cov5" title="8">{
+        // generate code, retry until it is not used yet
+        code, err := s.genUniqueCode(ctx)
+        if err != nil </span><span class="cov3" title="3">{
                 return "", err
         }</span>
         // storage url theo code
-        <span class="cov3" title="4">err = s.r.StoreURL(ctx, code, url, expTime)
+        <span class="cov4" title="5">err = s.r.StoreURL(ctx, code, url, expTime)
         if err != nil </span><span class="cov1" title="1">{
                 return "", err
         }</span>
         // return code
-        <span class="cov3" title="3">return code, nil</span>
+        <span class="cov3" title="4">return code, nil</span>
 }
 
 // genCode generates a random code of the specified length using the defined charset.
@@ -500,6 +517,26 @@ func genCode(length int) (string, error) <span class="cov5" title="8">{
                 <span class="cov10" title="74">code[i] = charset[n.Int64()]</span>
         }
         <span class="cov5" title="8">return string(code), nil</span>
+}
+
+// genUniqueCode generates a code that does not exist in the repository, retrying up to maxGenCodeRetries times.
+func (s *shortenURL) genUniqueCode(ctx context.Context) (string, error) <span class="cov5" title="8">{
+        for range maxGenCodeRetries </span><span class="cov6" title="13">{
+                code, err := s.codeGen(defaultCodeLength)
+                if err != nil </span><span class="cov1" title="1">{
+                        return "", err
+                }</span>
+
+                <span class="cov6" title="12">exists, err := s.r.Exists(ctx, code)
+                if err != nil </span><span class="cov1" title="1">{
+                        return "", err
+                }</span>
+                <span class="cov6" title="11">if !exists </span><span class="cov4" title="5">{
+                        return code, nil
+                }</span>
+        }
+
+        <span class="cov1" title="1">return "", ErrGenerateUniqueCode</span>
 }
 </pre>
 		
@@ -558,7 +595,7 @@ import (
 )
 
 // InitMockRedis initializes a mock Redis client for testing purposes.
-func InitMockRedis(t *testing.T) *redis.Client <span class="cov10" title="12">{
+func InitMockRedis(t *testing.T) *redis.Client <span class="cov10" title="15">{
         mock := miniredis.RunT(t)
         return redis.NewClient(&amp;redis.Options{
                 Addr: mock.Addr(),
