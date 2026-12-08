@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
-	"github.com/swaggo/files"
+	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	_ "github.com/tranvantuan81/bookmark-management/docs"
 	"github.com/tranvantuan81/bookmark-management/internal/handler"
@@ -62,5 +62,5 @@ func (e *engine) initRoutes() {
 
 	e.app.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	e.app.GET("/health-check", healthCheckHandler.Check)
-	e.app.POST("v1/links/shorten", shortenURLHandler.CreateShortenLink)
+	e.app.POST("/v1/links/shorten", shortenURLHandler.CreateShortenLink)
 }
